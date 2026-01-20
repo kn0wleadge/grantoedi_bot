@@ -1,0 +1,43 @@
+
+name: unicorn_startup
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - app_net_safe
+
+  app:
+    build:
+      context: .
+      dockerfile: .dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - app_net_safe
+
+volumes:
+  pgdata:
+
+networks:
+  app_net_safe:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.210.5.0/24
